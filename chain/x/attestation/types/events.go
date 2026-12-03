@@ -12,6 +12,7 @@ const (
 	EventTypeSybilFlag          = "sybil_flag"
 	EventTypeUpdateParams       = "update_params"
 	EventTypeClaimReward        = "claim_reward"
+	EventTypeDrainPool          = "drain_pool"
 
 	AttributeKeyAttestationID  = "attestation_id"
 	AttributeKeyAttester       = "attester"

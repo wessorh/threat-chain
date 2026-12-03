@@ -638,6 +638,23 @@ func (k Keeper) DistributeEpochRewards(ctx sdk.Context, epoch uint64) error {
 	}
 
 	if totalWeight == 0 {
+		// Idle epoch: no eligible attester published. Roll the epoch's attester
+		// share back to the configured faucet instead of stranding it in the
+		// module account.
+		params, err := k.GetParams(ctx)
+		if err != nil {
+			return err
+		}
+		if params.IdleEpochFaucet != "" {
+			if faucet, err := sdk.AccAddressFromBech32(params.IdleEpochFaucet); err == nil {
+				coins := sdk.NewCoins(sdk.NewInt64Coin(sdk.DefaultBondDenom, int64(replenished)))
+				if err := k.bankKeeper.SendCoinsFromModuleToAccount(ctx, types.ModuleName, faucet, coins); err != nil {
+					return fmt.Errorf("idle-epoch rollback to %s: %w", params.IdleEpochFaucet, err)
+				}
+				k.logger.Info("idle-epoch rollback",
+					"epoch", epoch, "faucet", params.IdleEpochFaucet, "amount_utatst", replenished)
+			}
+		}
 		return nil
 	}
 

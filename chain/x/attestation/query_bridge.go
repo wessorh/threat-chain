@@ -68,6 +68,7 @@ func typesParamsToPb(in types.Params) *pb.Params {
 		MinReputationToAttest:     in.MinReputationToAttest,
 		MinReputationToEndorse:    in.MinReputationToEndorse,
 		MinReputationToDispute:    in.MinReputationToDispute,
+		IdleEpochFaucet:           in.IdleEpochFaucet,
 	}
 }
 

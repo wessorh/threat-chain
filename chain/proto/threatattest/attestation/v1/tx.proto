@@ -18,6 +18,7 @@ service Msg {
   rpc ClaimReward(MsgClaimReward) returns (MsgClaimRewardResponse);
   rpc Subscribe(MsgSubscribe) returns (MsgSubscribeResponse);
   rpc Unsubscribe(MsgUnsubscribe) returns (MsgUnsubscribeResponse);
+  rpc DrainPool(MsgDrainPool) returns (MsgDrainPoolResponse);
 }
 
 // DetectionRuleRef anchors a detection rule stored on IPFS.
@@ -59,6 +60,7 @@ message Params {
   uint32 min_reputation_to_attest    = 10;
   uint32 min_reputation_to_endorse   = 11;
   uint32 min_reputation_to_dispute   = 12;
+  string idle_epoch_faucet           = 13;
 }
 
 // MsgPublishAttestation submits a new threat attestation to the chain.
@@ -177,3 +179,15 @@ message MsgUnsubscribe {
 message MsgUnsubscribeResponse {
   string unlocked_amount = 1;
 }
+
+// MsgDrainPool transfers utatst out of the attestation module account to a
+// recipient (e.g. a faucet). Gated to the governance authority.
+message MsgDrainPool {
+  option (cosmos.msg.v1.signer) = "authority";
+
+  string authority = 1;
+  string recipient = 2;
+  string amount    = 3; // utatst, decimal string
+}
+
+message MsgDrainPoolResponse {}

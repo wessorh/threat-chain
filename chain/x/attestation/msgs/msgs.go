@@ -4,6 +4,7 @@ package msgs
 
 import (
 	"fmt"
+	"strconv"
 	"time"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -141,7 +142,10 @@ func (m *MsgPublishAttestation) ValidateBasic() error {
 			return types.ErrSHA256Mismatch
 		}
 	case types.ArtifactType_FILE:
-		// raw_value is optional (filename hint); SHA-256 is authoritative
+		// raw_value is optional (filename hint); SHA-256 is authoritative.
+		if m.HollomanSignature == "" {
+			return types.ErrHollomanSignatureRequired
+		}
 	case types.ArtifactType_EMAIL_BODY:
 		// Identified by holloman perceptual fingerprint; SHA-256 is canonical.
 		if m.HollomanSignature == "" {
@@ -510,6 +514,46 @@ type MsgUnsubscribeResponse struct {
 	UnlockedAmount string `json:"unlocked_amount"`
 }
 
+// ============================================================
+// MsgDrainPool — governance-gated module-account sweep
+// ============================================================
+
+// MsgDrainPool transfers utatst out of the attestation module account to a
+// recipient (e.g. a faucet). Only callable by the governance authority.
+type MsgDrainPool struct {
+	Authority string `json:"authority"`
+	Recipient string `json:"recipient"`
+	Amount    string `json:"amount"` // utatst, decimal string
+}
+
+func (m *MsgDrainPool) ValidateBasic() error {
+	if _, err := sdk.AccAddressFromBech32(m.Authority); err != nil {
+		return types.ErrInvalidAttesterAddress
+	}
+	if _, err := sdk.AccAddressFromBech32(m.Recipient); err != nil {
+		return types.ErrInvalidAttesterAddress
+	}
+	amt, err := strconv.ParseInt(m.Amount, 10, 64)
+	if err != nil || amt <= 0 {
+		return fmt.Errorf("amount must be a positive decimal integer")
+	}
+	return nil
+}
+
+func (m *MsgDrainPool) Route() string { return types.ModuleName }
+func (m *MsgDrainPool) Type() string  { return "drain-pool" }
+func (m *MsgDrainPool) GetSigners() []sdk.AccAddress {
+	addr, _ := sdk.AccAddressFromBech32(m.Authority)
+	return []sdk.AccAddress{addr}
+}
+func (*MsgDrainPool) ProtoMessage() {}
+func (*MsgDrainPool) Reset()        {}
+func (m *MsgDrainPool) String() string {
+	return fmt.Sprintf("MsgDrainPool{%s -> %s: %s}", m.Authority, m.Recipient, m.Amount)
+}
+
+type MsgDrainPoolResponse struct{}
+
 // XXX_MessageName returns the fully-qualified message name used to derive the
 // sdk.Msg type URL (and hence the MsgServiceRouter route key). Required so
 // that each handwritten message resolves to a distinct type URL.
@@ -536,4 +580,7 @@ func (*MsgSubscribe) XXX_MessageName() string {
 }
 func (*MsgUnsubscribe) XXX_MessageName() string {
 	return "threatattest.attestation.MsgUnsubscribe"
+}
+func (*MsgDrainPool) XXX_MessageName() string {
+	return "threatattest.attestation.MsgDrainPool"
 }

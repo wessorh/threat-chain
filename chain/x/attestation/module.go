@@ -15,6 +15,7 @@ import (
 	"github.com/grpc-ecosystem/grpc-gateway/runtime"
 
 	attestabci "github.com/threatattest/chain/x/attestation/abci"
+	attestcli "github.com/threatattest/chain/x/attestation/cli"
 	attestgenesis "github.com/threatattest/chain/x/attestation/genesis"
 	"github.com/threatattest/chain/x/attestation/keeper"
 	attestquery "github.com/threatattest/chain/x/attestation/query"
@@ -59,6 +60,7 @@ func (AppModuleBasic) RegisterInterfaces(registry codectypes.InterfaceRegistry) 
 		&pb.MsgClaimReward{},
 		&pb.MsgSubscribe{},
 		&pb.MsgUnsubscribe{},
+		&pb.MsgDrainPool{},
 	)
 	pb.RegisterMsgServiceDesc(registry)
 }
@@ -79,8 +81,12 @@ func (AppModuleBasic) ValidateGenesis(_ codec.JSONCodec, _ client.TxEncodingConf
 	return attestgenesis.ValidateGenesis(gs)
 }
 
-// RegisterGRPCGatewayRoutes registers gRPC-Gateway routes (no-op without proto-gen).
-func (AppModuleBasic) RegisterGRPCGatewayRoutes(_ client.Context, _ *runtime.ServeMux) {}
+// RegisterGRPCGatewayRoutes registers gRPC-Gateway routes for the query service.
+func (AppModuleBasic) RegisterGRPCGatewayRoutes(clientCtx client.Context, mux *runtime.ServeMux) {
+	if err := pb.RegisterQueryHandlerClient(context.Background(), mux, pb.NewQueryClient(clientCtx)); err != nil {
+		panic(err)
+	}
+}
 
 // ============================================================
 // AppModule
@@ -127,6 +133,12 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 	pb.RegisterMsgServer(cfg.MsgServer(), &wireMsgServer{inner: am.msgServer})
 	pb.RegisterQueryServer(cfg.QueryServer(), &wireQueryServer{inner: am.qServer})
 }
+
+// GetQueryCmd returns the CLI query commands for x/attestation.
+func (am AppModule) GetQueryCmd() interface{} { return attestcli.NewQueryCmd() }
+
+// GetTxCmd returns the CLI transaction commands for x/attestation.
+func (am AppModule) GetTxCmd() interface{} { return attestcli.NewTxCmd() }
 
 // InitGenesis initialises module state from genesis JSON.
 func (am AppModule) InitGenesis(ctx sdk.Context, _ codec.JSONCodec, data json.RawMessage) {

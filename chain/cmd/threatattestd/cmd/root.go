@@ -47,6 +47,7 @@ import (
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	genutilcli "github.com/cosmos/cosmos-sdk/x/genutil/client/cli"
 	genutiltypes "github.com/cosmos/cosmos-sdk/x/genutil/types"
+	govcli "github.com/cosmos/cosmos-sdk/x/gov/client/cli"
 	"github.com/spf13/cobra"
 
 	tatapp "github.com/threatattest/chain/app"
@@ -332,8 +333,8 @@ func runAttestFile(cmd *cobra.Command, args []string) error {
 	if hollomanSig != "" && !attesttypes.IsValidHollomanSignature(hollomanSig) {
 		return fmt.Errorf("invalid --holloman-signature: must be 32 lowercase hex chars or <order>.<32hex>")
 	}
-	if artifactType == "EMAIL_BODY" && hollomanSig == "" {
-		return fmt.Errorf("--holloman-signature is required for EMAIL_BODY artifacts")
+	if (artifactType == "FILE" || artifactType == "EMAIL_BODY") && hollomanSig == "" {
+		return fmt.Errorf("--holloman-signature is required for %s artifacts", artifactType)
 	}
 	if attester == "" {
 		attester = "<set --attester tatst1... or use 'tx attestation publish --from key'>"
@@ -852,6 +853,7 @@ func queryCommand() *cobra.Command {
 		authcmd.QueryTxsByEventsCmd(),
 		authcmd.QueryTxCmd(),
 		bankQueryCmds(),
+		govQueryCmds(),
 		attestationQueryCmds(),
 		identitycli.NewQueryCmd(),
 		ipfsverifycli.NewQueryCmd(),
@@ -877,6 +879,7 @@ func txCommand() *cobra.Command {
 		authcmd.GetEncodeCommand(),
 		authcmd.GetDecodeCommand(),
 		bankcli.NewTxCmd(addresscodec.NewBech32Codec(tatapp.Bech32Prefix)),
+		govcli.NewTxCmd(nil),
 		attestationTxCmds(),
 		identitycli.NewTxCmd(),
 		ipfsverifycli.NewTxCmd(),
@@ -1209,6 +1212,7 @@ func attestationTxCmds() *cobra.Command {
 		claimRewardCmd(),
 		subscribeCmd(),
 		unsubscribeCmd(),
+		drainPoolCmd(),
 	)
 	return cmd
 }
@@ -1313,8 +1317,8 @@ Examples:
 			if hollomanSig != "" && !attesttypes.IsValidHollomanSignature(hollomanSig) {
 				return errors.New("invalid --holloman-signature: must be 32 lowercase hex chars or <order>.<32hex>")
 			}
-			if artifactType == "EMAIL_BODY" && hollomanSig == "" {
-				return errors.New("--holloman-signature is required for EMAIL_BODY artifacts")
+			if (artifactType == "FILE" || artifactType == "EMAIL_BODY") && hollomanSig == "" {
+				return errors.New("--holloman-signature is required for FILE and EMAIL_BODY artifacts")
 			}
 
 			// If raw-value provided but no sha256, compute it based on artifact type
@@ -1583,6 +1587,39 @@ func updateParamsCmd() *cobra.Command {
 	}
 	cmd.Flags().String("authority", "", "Governance authority address (required)")
 	cmd.Flags().String("params-json", "", "Full Params object as JSON (required)")
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+func drainPoolCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "drain-pool",
+		Short: "Drain utatst from the attestation module account to a recipient (governance-gated)",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			authority, _ := cmd.Flags().GetString("authority")
+			if authority == "" {
+				return errors.New("--authority is required")
+			}
+			recipient, _ := cmd.Flags().GetString("recipient")
+			if recipient == "" {
+				return errors.New("--recipient is required")
+			}
+			amount, _ := cmd.Flags().GetString("amount")
+			if amount == "" {
+				return errors.New("--amount is required")
+			}
+			msg := &pb.MsgDrainPool{Authority: authority, Recipient: recipient, Amount: amount}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+	cmd.Flags().String("authority", "", "Governance authority address (required)")
+	cmd.Flags().String("recipient", "", "Recipient bech32 address (required)")
+	cmd.Flags().String("amount", "", "Amount in utatst as a decimal string (required)")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }

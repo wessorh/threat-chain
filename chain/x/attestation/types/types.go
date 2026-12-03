@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	sdk "github.com/cosmos/cosmos-sdk/types"
 )
 
 // ============================================================
@@ -542,6 +544,10 @@ type Params struct {
 	MinReputationToAttest  uint32 `json:"min_reputation_to_attest"`
 	MinReputationToEndorse uint32 `json:"min_reputation_to_endorse"`
 	MinReputationToDispute uint32 `json:"min_reputation_to_dispute"`
+	// IdleEpochFaucet is the bech32 address that receives an epoch's attester
+	// share when no attester published in that epoch (idle-epoch rollback).
+	// Empty disables the rollback, leaving the share in the module account.
+	IdleEpochFaucet string `json:"idle_epoch_faucet"`
 }
 
 // DefaultParams returns sensible default module parameters.
@@ -579,6 +585,11 @@ func (p Params) Validate() error {
 	}
 	if p.IPv4MinConfidence > 100 {
 		return fmt.Errorf("ipv4_min_confidence must be <= 100")
+	}
+	if p.IdleEpochFaucet != "" {
+		if _, err := sdk.AccAddressFromBech32(p.IdleEpochFaucet); err != nil {
+			return fmt.Errorf("idle_epoch_faucet must be a valid bech32 address: %w", err)
+		}
 	}
 	return nil
 }

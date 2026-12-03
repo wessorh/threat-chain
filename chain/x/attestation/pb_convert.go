@@ -71,6 +71,7 @@ func pbParamsToTypes(in *pb.Params) types.Params {
 		MinReputationToAttest:     in.MinReputationToAttest,
 		MinReputationToEndorse:    in.MinReputationToEndorse,
 		MinReputationToDispute:    in.MinReputationToDispute,
+		IdleEpochFaucet:           in.IdleEpochFaucet,
 	}
 }
 
@@ -142,6 +143,14 @@ func pbToMsgsSubscribe(m *pb.MsgSubscribe) *attestmsgs.MsgSubscribe {
 
 func pbToMsgsUnsubscribe(m *pb.MsgUnsubscribe) *attestmsgs.MsgUnsubscribe {
 	return &attestmsgs.MsgUnsubscribe{Subscriber: m.Subscriber}
+}
+
+func pbToMsgsDrainPool(m *pb.MsgDrainPool) *attestmsgs.MsgDrainPool {
+	return &attestmsgs.MsgDrainPool{
+		Authority: m.Authority,
+		Recipient: m.Recipient,
+		Amount:    m.Amount,
+	}
 }
 
 func msgsToPbPublishResp(r *attestmsgs.MsgPublishAttestationResponse) *pb.MsgPublishAttestationResponse {
@@ -245,4 +254,11 @@ func (w *wireMsgServer) Unsubscribe(ctx context.Context, m *pb.MsgUnsubscribe) (
 		return nil, err
 	}
 	return msgsToPbUnsubscribeResp(resp), nil
+}
+
+func (w *wireMsgServer) DrainPool(ctx context.Context, m *pb.MsgDrainPool) (*pb.MsgDrainPoolResponse, error) {
+	if _, err := w.inner.DrainPool(ctx, pbToMsgsDrainPool(m)); err != nil {
+		return nil, err
+	}
+	return &pb.MsgDrainPoolResponse{}, nil
 }

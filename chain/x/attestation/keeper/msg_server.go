@@ -4,6 +4,7 @@ package keeper
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"cosmossdk.io/errors"
@@ -334,6 +335,42 @@ func (s *MsgServer) UpdateParams(goCtx context.Context, msg *msgs.MsgUpdateParam
 		sdk.NewAttribute(types.AttributeKeyAuthority, msg.Authority),
 	))
 	return &msgs.MsgUpdateParamsResponse{}, nil
+}
+
+// DrainPool transfers utatst from the module account to a recipient (e.g. a
+// faucet). Gated to the governance authority. Used to recover the historical
+// incentive pool and to seed a faucet.
+func (s *MsgServer) DrainPool(goCtx context.Context, msg *msgs.MsgDrainPool) (*msgs.MsgDrainPoolResponse, error) {
+	ctx := sdk.UnwrapSDKContext(goCtx)
+
+	if msg.Authority != s.Keeper.authority {
+		return nil, errors.Wrapf(types.ErrUnauthorized,
+			"expected authority=%s got=%s", s.Keeper.authority, msg.Authority)
+	}
+	if err := msg.ValidateBasic(); err != nil {
+		return nil, err
+	}
+
+	recipient, err := sdk.AccAddressFromBech32(msg.Recipient)
+	if err != nil {
+		return nil, errors.Wrap(types.ErrInvalidAttesterAddress, "recipient")
+	}
+	amt, err := strconv.ParseInt(msg.Amount, 10, 64)
+	if err != nil || amt <= 0 {
+		return nil, errors.Wrap(types.ErrInvalidParams, "amount must be a positive integer")
+	}
+	coins := sdk.NewCoins(sdk.NewInt64Coin(sdk.DefaultBondDenom, amt))
+	if err := s.Keeper.bankKeeper.SendCoinsFromModuleToAccount(ctx, types.ModuleName, recipient, coins); err != nil {
+		return nil, errors.Wrapf(err, "drain pool to %s", msg.Recipient)
+	}
+
+	ctx.EventManager().EmitEvent(sdk.NewEvent(
+		types.EventTypeDrainPool,
+		sdk.NewAttribute(types.AttributeKeyAuthority, msg.Authority),
+		sdk.NewAttribute("recipient", msg.Recipient),
+		sdk.NewAttribute("amount", msg.Amount),
+	))
+	return &msgs.MsgDrainPoolResponse{}, nil
 }
 
 // ============================================================
