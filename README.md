@@ -10,6 +10,7 @@
 threatattest/
 ├── chain/                    # Cosmos SDK blockchain node (threatattestd)
 │   ├── cmd/threatattestd/    # Binary entry point
+│   ├── cmd/txwatch/         # Read-only threat feed listener
 │   ├── x/attestation/       # Attestation module (publish, endorse, dispute, revoke)
 │   ├── x/identity/          # Identity module (DNS-bound tiers, compliance)
 │   ├── ante/                 # Ante handler (compliance tier enforcement)
@@ -51,16 +52,54 @@ make build
 # Output: chain/bin/threatattestd
 ```
 
-### Listen for threats in real time
+### Listen for threats in real time (`txwatch`)
 
-`txwatch` subscribes to the chain's event stream and prints new threat
-attestations as they are published. See
-**[docs/listening-for-threats.md](docs/listening-for-threats.md)**.
+`txwatch` is a read-only listener that subscribes to a node's CometBFT event
+stream and prints transactions as they land — no keys, no account, no stake.
 
 ```bash
-make build-txwatch
-./chain/bin/txwatch -publish-only tcp://localhost:26657
+make build-txwatch          # → chain/bin/txwatch
+./chain/bin/txwatch tcp://localhost:26657
 ```
+
+**Modes**
+
+| Command | Output |
+|---------|--------|
+| `txwatch` | every transaction (height, tx hash, decoded message JSON) |
+| `txwatch -publish-only` | one compact line per `MsgPublishAttestation` only |
+| `txwatch -stix` | one STIX 2.1 bundle per `MsgPublishAttestation` (JSON) |
+
+`-publish-only` summary line:
+
+```
+publish height=1042 hash=9f2c… id=<attestation_id> attester=tatst1… type=FILE sha256=<64-hex> severity=HIGH tlp=AMBER
+```
+
+**Flags**
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `-node` | `tcp://s6l.com:26657` | CometBFT RPC node URL (also accepted as a positional arg) |
+| `-publish-only` | `false` | print only attestation publications |
+| `-stix` | `false` | emit STIX 2.1 bundles (implies `-publish-only`) |
+| `-stix-pretty` | `false` | pretty-print STIX bundles (default: one JSON line each) |
+| `-replay` | `false` | backfill historical transactions before the live feed |
+| `-since` | `0` | start `-replay` at this block height (`0` = block 1) |
+| `-debug` | `false` | verbose diagnostics to stderr (connection, health, feed liveness) |
+
+The connection self-heals: a dropped subscription, or a silently-dead websocket
+(checked every 30s against the block-header feed), triggers an automatic
+reconnect with backoff.
+
+Backfill history, then follow live:
+
+```bash
+./chain/bin/txwatch -publish-only -replay -since 100000 tcp://localhost:26657
+```
+
+Full reference (event schema, firewalling, local devnet walkthrough):
+**[docs/listening-for-threats.md](docs/listening-for-threats.md)**.
 
 ### Run tests
 

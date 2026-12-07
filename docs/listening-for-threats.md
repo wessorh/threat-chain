@@ -72,12 +72,43 @@ Useful for watching all chain activity, not just threats.
 Filters the stream to `MsgPublishAttestation` transactions and prints one
 compact line per threat.
 
+### STIX 2.1 — machine-readable threat intel
+
+```bash
+./bin/txwatch -stix tcp://localhost:26657              # one JSON bundle per line
+./bin/txwatch -stix -stix-pretty tcp://localhost:26657 # pretty-printed
+```
+
+`-stix` emits each `MsgPublishAttestation` as a STIX 2.1 bundle: an `indicator`
+with a STIX pattern, the artifact as a cyber-observable (`file` / `url` /
+`ipv4-addr` / `domain-name` / `artifact`), the attester as an `identity`,
+native `TATST:*` categories as `malware` SDOs, TLP as an OASIS
+`marking-definition`, and MITRE ATT&CK IDs as `external_references` /
+`kill_chain_phases`. It implies `-publish-only`. See
+[stix-taxii-review.md](stix-taxii-review.md) for the full field mapping.
+
+### Replay — backfill history
+
+```bash
+./bin/txwatch -publish-only -replay tcp://localhost:26657                  # from block 1
+./bin/txwatch -publish-only -replay -since 100000 tcp://localhost:26657   # from block 100000
+```
+
+`-replay` walks blocks oldest-first from `-since` (default block 1) up to the
+current height, printing each transaction, then switches to the live websocket
+feed. Combine it with `-publish-only` to backfill just attestations.
+
 **Flags**
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `-node` | `tcp://s6l.com:26657` | CometBFT RPC node URL (default host) |
+| `-node` | `tcp://s6l.com:26657` | CometBFT RPC node URL (also accepted as a positional arg) |
 | `-publish-only` | `false` | print only attestation publications |
+| `-stix` | `false` | emit STIX 2.1 bundles (implies `-publish-only`) |
+| `-stix-pretty` | `false` | pretty-print STIX bundles (default: one JSON line each) |
+| `-replay` | `false` | backfill historical transactions before the live feed |
+| `-since` | `0` | start `-replay` at this block height (`0` = block 1) |
+| `-debug` | `false` | verbose diagnostics to stderr (connection, health, feed liveness) |
 
 The node URL may also be given as a positional argument
 (`txwatch tcp://host:26657`).
